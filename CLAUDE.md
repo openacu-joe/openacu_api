@@ -249,7 +249,7 @@ curl -X POST https://oaapi:8890/api/v1/auth/account \
 curl -X POST https://oaapi:8890/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -H 'X-OA-Account: accname' \
-  -d '{"username":"theadmin","password":"*R12ndkai$k"}'
+  -d '{"username":"theadmin","password":""}'
 
 # Today's appointments (replace TOKEN)
 curl https://oaapi:8890/api/v1/appointments/today \
