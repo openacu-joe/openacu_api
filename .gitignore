@@ -1,0 +1,17 @@
+# Real config — never commit; use api_config.EXAMPLE.php as the template
+api/v1/_include/api_config.php
+
+# APNs private key (if ever placed here during dev)
+*.p8
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# PHP error logs
+*.log
+php_errors.log

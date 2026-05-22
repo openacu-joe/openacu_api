@@ -1,0 +1,16 @@
+RewriteEngine On
+
+# Enforce HTTPS for all requests
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Strip .php extension from API endpoints (clean URLs + obscures implementation)
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^(.+?)/?$ $1.php [L]
+
+# Pass API requests through untouched
+RewriteRule ^api/ - [L]
+
+# Redirect root to marketing site
+RewriteRule ^$ https://openacu.net [R=301,L]
