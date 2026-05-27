@@ -1,11 +1,12 @@
 <?php
-// GET /api/v1/appointments/upcoming?days=14
-// Returns a per-date summary (date + appointment count) for the authenticated practitioner,
-// starting tomorrow through the requested number of days (default 14, max 90).
+// GET /api/v1/appointments/upcoming?month=2026-05
+// Returns a per-date summary (date + appointment count) for the authenticated practitioner
+// for every day in the requested calendar month that has at least one non-cancelled appointment.
+// ?month defaults to the clinic's current month if omitted.
 // Timezone is set to the clinic's timezone by connectAccountDb().
 //
-// Success: { "ok": true, "data": { "from": "2026-05-27", "to": "2026-06-09", "days": 14,
-//            "dates": [ { "date": "2026-05-28", "count": 3 }, ... ] } }
+// Success: { "ok": true, "data": { "month": "2026-05", "from": "2026-05-01", "to": "2026-05-31",
+//            "dates": [ { "date": "2026-05-03", "count": 2 }, ... ] } }
 //
 // Use GET /api/v1/appointments/today?date=YYYY-MM-DD to fetch full appointment details
 // for any specific date returned here.
@@ -22,14 +23,21 @@ $auth     = requireAuth($dbsvr, $account['oaid']);
 
 $pracid = $auth['pracid'];
 
-// Validate ?days param (default 14, clamped to 1–90)
-$days = intval($_GET['days'] ?? 14);
-if ($days < 1)  $days = 1;
-if ($days > 90) $days = 90;
+// Resolve ?month=YYYY-MM — default to clinic-local current month
+if (!empty($_GET['month'])) {
+    $parsed = DateTimeImmutable::createFromFormat('Y-m', $_GET['month']);
+    // createFromFormat sets day to 1 and time to 00:00:00; verify round-trip to catch garbage input
+    if (!$parsed || $parsed->format('Y-m') !== $_GET['month']) {
+        jsonError('Invalid month format — use YYYY-MM', 400);
+    }
+    $monthDT = $parsed;
+} else {
+    $monthDT = new DateTimeImmutable('first day of this month');
+}
 
-// Date range: tomorrow through tomorrow + (days - 1)
-$from = date('Y-m-d', strtotime('+1 day'));   // PHP is now in clinic TZ
-$to   = date('Y-m-d', strtotime('+' . $days . ' days'));
+$month = $monthDT->format('Y-m');
+$from  = $monthDT->format('Y-m-01');
+$to    = $monthDT->format('Y-m-t');   // 't' = last day of the month
 
 $start = $from . ' 00:00:00';
 $end   = $to   . ' 23:59:59';
@@ -59,8 +67,8 @@ while ($row = $result->fetch_assoc()) {
 }
 
 jsonOK([
+    'month' => $month,
     'from'  => $from,
     'to'    => $to,
-    'days'  => $days,
     'dates' => $dates,
 ]);
