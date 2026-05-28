@@ -1,6 +1,6 @@
 <?php
 // api_bootstrap.php — loaded by every endpoint
-// Provides: $dbsvr, cryptString(), resolveAccount(), connectAccountDb(), requireAuth(), rateLimit()
+// Provides: parseAccountName(), connectMasterDb(), cryptString(), resolveAccount(), connectAccountDb(), requireAuth(), rateLimit()
 
 // ── 0. Response helpers ───────────────────────────────────────────────────────
 require_once __DIR__ . '/api_response.php';
@@ -20,12 +20,29 @@ if (!file_exists($configPath)) {
 }
 require_once $configPath;
 
-// ── 3. Master DB connection (oasand) ─────────────────────────────────────────
-$dbsvr = mysqli_connect(OA_DB_HOST, OA_DB_USER, OA_DB_PASS, OA_DB_MASTER, OA_DB_PORT);
-if (!$dbsvr) {
-    jsonError('Database connection failed', 500);
+// ── 3. Master DB helpers ──────────────────────────────────────────────────────
+// Parses a raw account string: detects leading '#' (sandbox flag), strips it,
+// normalises to lowercase alpha only. Returns ['account'=>string, 'sandbox'=>bool].
+function parseAccountName(string $raw): array {
+    $sandbox = (strlen($raw) > 0 && $raw[0] === '#');
+    $clean   = $sandbox ? substr($raw, 1) : $raw;
+    $clean   = preg_replace('/[^a-z]/', '', strtolower(trim($clean)));
+    return ['account' => $clean, 'sandbox' => $sandbox];
 }
-mysqli_set_charset($dbsvr, 'utf8mb4');
+
+// Opens a MySQLi connection to the correct master DB (oasand or openacu).
+function connectMasterDb(bool $sandbox): mysqli {
+    $db = mysqli_connect(
+        OA_DB_HOST,
+        $sandbox ? OA_SBX_USER   : OA_PRD_USER,
+        $sandbox ? OA_SBX_PASS   : OA_PRD_PASS,
+        $sandbox ? OA_SBX_MASTER : OA_PRD_MASTER,
+        OA_DB_PORT
+    );
+    if (!$db) jsonError('Database connection failed', 500);
+    mysqli_set_charset($db, 'utf8mb4');
+    return $db;
+}
 
 // ── 4. Encryption (mirrors cryptString() from the existing app's data.php) ───
 //    direction 1 = encrypt, 2 = decrypt
@@ -56,7 +73,7 @@ function cryptString(string $input, int $direction): string|false {
 // Max 10 attempts per IP per endpoint per 60-second window.
 // Silently passes in sandbox mode to avoid friction during dev.
 function rateLimit(mysqli $dbsvr, string $endpoint): void {
-    if (defined('OA_SANDBOX') && OA_SANDBOX) return;
+    if (defined('OA_DEV_ENV') && OA_DEV_ENV) return;
 
     $ip       = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
     $ip       = substr($ip, 0, 45); // IPv6 max length
@@ -93,15 +110,21 @@ function rateLimit(mysqli $dbsvr, string $endpoint): void {
 }
 
 // ── 6. Account resolution ─────────────────────────────────────────────────────
-// Reads X-OA-Account header, validates the account in oasand, returns account data.
+// Reads X-OA-Account header, connects to the right master DB, validates the
+// account, and returns account data. Sets global $dbsvr for subsequent use.
 // Every endpoint except auth/account.php calls this.
-function resolveAccount(mysqli $dbsvr): array {
-    $raw     = $_SERVER['HTTP_X_OA_ACCOUNT'] ?? '';
-    $account = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim($raw)));
+function resolveAccount(): array {
+    global $dbsvr;
 
-    if (strlen($account) < 2 || strlen($account) > 30) {
+    $raw    = $_SERVER['HTTP_X_OA_ACCOUNT'] ?? '';
+    $parsed = parseAccountName($raw);
+
+    if (strlen($parsed['account']) < 2 || strlen($parsed['account']) > 30) {
         jsonError('Missing or invalid X-OA-Account header', 400);
     }
+
+    $dbsvr = connectMasterDb($parsed['sandbox']);
+    $account = $parsed['account'];
 
     $stmt = $dbsvr->prepare(
         "SELECT id, name, msqlcreds, active, dead
@@ -122,24 +145,25 @@ function resolveAccount(mysqli $dbsvr): array {
     }
 
     return [
-        'oaid'     => intval($row['id']),
-        'accname'  => $account,
-        'name'     => stripslashes($row['name']),
-        'msqlpass' => $decrypted,   // decrypted DB password for this account
+        'oaid'    => intval($row['id']),
+        'accname' => $account,
+        'sandbox' => $parsed['sandbox'],
+        'name'    => stripslashes($row['name']),
+        'msqlpass'=> $decrypted,
     ];
 }
 
 // ── 7. Account DB connection ──────────────────────────────────────────────────
-// Opens a MySQLi connection to sa_[account].
-// In sandbox mode: uses shared dev credentials.
-// In production: uses per-account credentials from msqlpass.
+// Opens a MySQLi connection to the account DB (sa_* or oa_* depending on sandbox flag).
+// Sandbox or dev env: uses shared credentials. Production: per-account credentials.
 function connectAccountDb(array $account): mysqli {
-    $dbname = 'sa_' . $account['accname'];
+    $prefix = $account['sandbox'] ? OA_SBX_PREFIX : OA_PRD_PREFIX;
+    $dbname = $prefix . $account['accname'];
 
-    if (OA_SANDBOX) {
-        $conn = mysqli_connect(OA_DB_HOST, OA_DB_USER, OA_DB_PASS, $dbname, OA_DB_PORT);
+    if ($account['sandbox'] || OA_DEV_ENV) {
+        $conn = mysqli_connect(OA_DB_HOST, OA_SBX_USER, OA_SBX_PASS, $dbname, OA_DB_PORT);
     } else {
-        // Production: DB user = dbname (sa_[account]), pass = decrypted msqlcreds
+        // Production: DB user = dbname (oa_[account]), pass = decrypted msqlcreds
         $conn = mysqli_connect(OA_DB_HOST, $dbname, $account['msqlpass'], $dbname, OA_DB_PORT);
     }
 

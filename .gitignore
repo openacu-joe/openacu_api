@@ -15,3 +15,7 @@ api/v1/_include/api_config.php
 # PHP error logs
 *.log
 php_errors.log
+
+# files to ignore
+i-ve-never-developed-an-iterative-tome.md
+CLAUDE.md

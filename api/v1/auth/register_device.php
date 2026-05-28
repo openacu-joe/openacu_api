@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonError('Method not allowed', 405);
 }
 
-$account = resolveAccount($dbsvr);
+$account = resolveAccount();
 $auth    = requireAuth($dbsvr, $account['oaid']);
 $body    = getBody();
 

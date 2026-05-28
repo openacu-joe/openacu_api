@@ -29,8 +29,8 @@ if (strlen($password) < 6) {
 
 rateLimit($dbsvr, 'auth_login');
 
-// Resolve account → connect to sa_[account]
-$account    = resolveAccount($dbsvr);
+// Resolve account → connect to correct master + account DB
+$account    = resolveAccount();
 $dbsvr_acc  = connectAccountDb($account);
 
 // Look up user — prepared statement, no string interpolation

@@ -5,23 +5,23 @@
 // (outside the webroot — never inside api/)
 // ============================================================
 
-define('OA_SANDBOX', true); // set false in production
+// true on dev mac (MAMP port, rate-limit bypass); false on fred
+define('OA_DEV_ENV', true);
 
-if (OA_SANDBOX) {
-    // Local / sandbox credentials
-    define('OA_DB_HOST',   'localhost');
-    define('OA_DB_PORT',    8889);
-    define('OA_DB_MASTER', 'oasand');
-    define('OA_DB_USER',   'artdudebiz');
-    define('OA_DB_PASS',   'artdudebizmysql');
-} else {
-    // Production credentials
-    define('OA_DB_HOST',   'localhost');
-    define('OA_DB_PORT',    3306);
-    define('OA_DB_MASTER', 'openacu');
-    define('OA_DB_USER',   'oasand');
-    define('OA_DB_PASS',   'b5BDbacfa5de');
-}
+define('OA_DB_HOST', 'localhost');
+define('OA_DB_PORT', OA_DEV_ENV ? 8889 : 3306);
+
+// Sandbox DB set — oasand master, sa_* account DBs
+define('OA_SBX_MASTER', 'oasand');
+define('OA_SBX_USER',   'DB_USER_HERE');
+define('OA_SBX_PASS',   'DB_PASS_HERE');
+define('OA_SBX_PREFIX', 'sa_');
+
+// Production DB set — openacu master, oa_* account DBs
+define('OA_PRD_MASTER', 'openacu');
+define('OA_PRD_USER',   'DB_USER_HERE');
+define('OA_PRD_PASS',   'DB_PASS_HERE');
+define('OA_PRD_PREFIX', 'oa_');
 
 // Encryption keys — must match the existing app's FIRSTKEY / SECONDKEY in config.php
 define('OA_FIRST_KEY',  base64_decode('VtQFFbzvRUFoi/9z5hjCU97mggab2GBDUu5hC23AjYc='));

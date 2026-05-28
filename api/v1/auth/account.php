@@ -13,15 +13,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonError('Method not allowed', 405);
 }
 
-$body    = getBody();
-$account = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim($body['account'] ?? '')));
+$body   = getBody();
+$raw    = trim($body['account'] ?? '');
+$parsed = parseAccountName($raw);
 
-if (strlen($account) < 2 || strlen($account) > 30) {
+if (strlen($parsed['account']) < 2 || strlen($parsed['account']) > 30) {
     jsonError('Invalid account name', 400);
 }
 
+$dbsvr = connectMasterDb($parsed['sandbox']);
 rateLimit($dbsvr, 'auth_account');
 
+$account = $parsed['account'];
 $stmt = $dbsvr->prepare(
     "SELECT id, name, active, dead FROM oa_account WHERE accname = ? LIMIT 1"
 );
@@ -34,7 +37,8 @@ if (!$row || intval($row['active']) !== 1 || intval($row['dead']) === 1) {
     jsonError('Account not found', 404);
 }
 
+// Return account with # intact so iOS stores and re-sends it on all subsequent requests
 jsonOK([
-    'account'     => $account,
+    'account'     => ($parsed['sandbox'] ? '#' : '') . $account,
     'clinic_name' => stripslashes($row['name']),
 ]);

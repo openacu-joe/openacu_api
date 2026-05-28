@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     jsonError('Method not allowed', 405);
 }
 
-$account  = resolveAccount($dbsvr);
+$account  = resolveAccount();
 $dbclinic = connectAccountDb($account);   // also sets PHP + MySQL timezone to clinic TZ
 $auth     = requireAuth($dbsvr, $account['oaid']);
 
