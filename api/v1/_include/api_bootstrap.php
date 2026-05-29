@@ -46,7 +46,7 @@ function connectMasterDb(bool $sandbox): mysqli {
 
 // ── 4. Encryption (mirrors cryptString() from the existing app's data.php) ───
 //    direction 1 = encrypt, 2 = decrypt
-function cryptString(string $input, int $direction): string|false {
+function cryptString(string $input, int $direction) {
     if (strlen($input) <= 6) return false;
     $method    = 'aes-256-cbc';
     $first_key  = OA_FIRST_KEY;

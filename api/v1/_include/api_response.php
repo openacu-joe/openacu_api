@@ -2,7 +2,7 @@
 // api_response.php — JSON envelope helpers
 // All API responses use: { "ok": true, "data": {...} } or { "ok": false, "error": "...", "code": N }
 
-function jsonOK(array $data = []): never {
+function jsonOK(array $data = []) {
     http_response_code(200);
     echo json_encode(
         ['ok' => true, 'data' => $data],
@@ -11,7 +11,7 @@ function jsonOK(array $data = []): never {
     exit;
 }
 
-function jsonError(string $message, int $code = 400): never {
+function jsonError(string $message, int $code = 400) {
     http_response_code($code);
     echo json_encode(
         ['ok' => false, 'error' => $message, 'code' => $code],

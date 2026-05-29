@@ -27,11 +27,12 @@ if (strlen($password) < 6) {
     jsonError('Password is required', 400);
 }
 
-rateLimit($dbsvr, 'auth_login');
-
 // Resolve account → connect to correct master + account DB
+// (sets global $dbsvr — must happen before rateLimit)
 $account    = resolveAccount();
 $dbsvr_acc  = connectAccountDb($account);
+
+rateLimit($dbsvr, 'auth_login');
 
 // Look up user — prepared statement, no string interpolation
 $stmt = $dbsvr_acc->prepare(
@@ -67,6 +68,6 @@ jsonOK([
     'pracid'      => $pracid,
     'prac_name'   => $prac_name,
     'level'       => $level,
-    'account'     => $account['accname'],
+    'account'     => ($account['sandbox'] ? '#' : '') . $account['accname'],
     'clinic_name' => $account['name'],
 ]);
