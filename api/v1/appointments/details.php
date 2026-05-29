@@ -44,6 +44,7 @@ $stmt = $dbclinic->prepare(
         a.duration,
         a.checked,
         a.has_transaction,
+        a.zhr_approved,
         a.notes           AS appt_note,
         a.made_from,
         a.telehealth_url,
@@ -76,7 +77,25 @@ $patientid = intval($appt['patientid']);
 
 $telehealth_url = $appt['telehealth_url'] ?? '';
 
-// ── 2. Patient notes ──────────────────────────────────────────────────────────
+// ── 2. EHR status ─────────────────────────────────────────────────────────────
+$estmt = $dbclinic->prepare(
+    "SELECT datemodified FROM oa_ehrs WHERE apptid = ? LIMIT 1"
+);
+$estmt->bind_param('i', $apptid);
+$estmt->execute();
+$ehr = $estmt->get_result()->fetch_assoc();
+$estmt->close();
+
+if ($ehr) {
+    $ehr_status       = intval($appt['zhr_approved']) ? 2 : 1;
+    $ehrDT            = new DateTime($ehr['datemodified'], $clinicTz);
+    $ehr_datemodified = $ehrDT->format(DateTime::ATOM);
+} else {
+    $ehr_status       = 0;
+    $ehr_datemodified = null;
+}
+
+// ── 3. Patient notes ──────────────────────────────────────────────────────────
 // Notes are AES-encrypted in the `notes` table; cryptString() (from api_bootstrap.php)
 // decrypts them. Short or corrupt values decrypt to false — return empty string instead.
 // Both public and private notes are returned (private flag let the iOS client style them).
@@ -114,7 +133,7 @@ while ($row = $nresult->fetch_assoc()) {
     ];
 }
 
-// ── 3. Payment ────────────────────────────────────────────────────────────────
+// ── 4. Payment ────────────────────────────────────────────────────────────────
 // Fetch the active, non-refund invoice for this appointment (at most one).
 // Then fetch its line items.
 $payment = null;
@@ -172,7 +191,7 @@ if ($inv) {
     ];
 }
 
-// ── 4. Respond ────────────────────────────────────────────────────────────────
+// ── 5. Respond ────────────────────────────────────────────────────────────────
 jsonOK([
     'id'              => intval($appt['id']),
     'patient_name'    => stripslashes($appt['patient_name'] ?? ''),
@@ -190,7 +209,9 @@ jsonOK([
     'made_from'       => intval($appt['made_from']),   // 0 = admin, 1 = patient self-scheduled
     'is_telehealth'   => (strlen($telehealth_url) > 4) ? 1 : 0,
     'telehealth_url'  => $telehealth_url,
-    'appt_note'       => stripslashes($appt['appt_note'] ?? ''),
-    'patient_notes'   => $patient_notes,
+    'appt_note'         => stripslashes($appt['appt_note'] ?? ''),
+    'ehr_status'        => $ehr_status,
+    'ehr_datemodified'  => $ehr_datemodified,
+    'patient_notes'     => $patient_notes,
     'payment'         => $payment,
 ]);

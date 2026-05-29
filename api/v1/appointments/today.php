@@ -41,13 +41,15 @@ $stmt = $dbclinic->prepare(
         a.start_time,
         a.duration,
         a.checked,
+        a.zhr_approved,
         a.notes,
         a.made_from,
         a.telehealth_url,
         a.locationid,
         l.name            AS location_name,
         p.first_name,
-        p.last_name
+        p.last_name,
+        (SELECT datemodified FROM oa_ehrs WHERE apptid = a.id LIMIT 1) AS ehr_datemodified
      FROM oa_appointments AS a
      LEFT JOIN oa_locations AS l ON l.id = a.locationid
      LEFT JOIN oa_patients  AS p ON p.id = a.patientid
@@ -71,6 +73,12 @@ while ($row = $result->fetch_assoc()) {
 
     $telehealth_url = $row['telehealth_url'] ?? '';
 
+    $hasEhr           = ($row['ehr_datemodified'] !== null);
+    $ehr_status       = $hasEhr ? (intval($row['zhr_approved']) ? 2 : 1) : 0;
+    $ehr_datemodified = $hasEhr
+        ? (new DateTime($row['ehr_datemodified'], $clinicTz))->format(DateTime::ATOM)
+        : null;
+
     $firstName    = stripslashes($row['first_name'] ?? '');
     $lastName     = stripslashes($row['last_name']  ?? '');
     $patientName  = (strlen($firstName) > 0 ? strtoupper($firstName[0]) . '. ' : '') . $lastName;
@@ -86,8 +94,10 @@ while ($row = $result->fetch_assoc()) {
         'duration'       => intval($row['duration']),
         'location_name'  => stripslashes($row['location_name'] ?? ''),
         'locationid'     => intval($row['locationid']),
-        'checked'        => intval($row['checked']),
-        'notes'          => stripslashes($row['notes'] ?? ''),
+        'checked'           => intval($row['checked']),
+        'ehr_status'        => $ehr_status,
+        'ehr_datemodified'  => $ehr_datemodified,
+        'notes'             => stripslashes($row['notes'] ?? ''),
         'is_telehealth'  => (strlen($telehealth_url) > 4) ? 1 : 0,
         'telehealth_url' => $telehealth_url,
         'made_from'      => intval($row['made_from']),   // 0 = admin, 1 = patient self-scheduled
