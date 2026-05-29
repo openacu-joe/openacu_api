@@ -1,5 +1,9 @@
 RewriteEngine On
 
+# Pass Authorization header to PHP (Apache CGI/FastCGI strips it otherwise)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
 # Enforce HTTPS for all requests
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
